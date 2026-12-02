@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>/* When a preview opens this file as an inline data: page there is no folder to resolve assets/, posters/ or links from: point them at the published site. (No effect on localhost, file:// or the live site.) */
+  if (!/^(https?|file):$/.test(location.protocol)) document.write('<base href="https://portfolio-gallery-peach.vercel.app/designs/">');</script>
+  <script>if (/[?&]embed\b/.test(location.search)) document.documentElement.classList.add("embed");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fuzzy Lilies — Manisha Baroliya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+    body { font-family: 'Inter', system-ui, sans-serif; color: #f1ece6; -webkit-font-smoothing: antialiased; touch-action: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+    .cap { position: fixed; left: clamp(18px, 4vw, 48px); bottom: clamp(22px, 5vh, 44px); z-index: 2; pointer-events: none; }
+    .cap h1 { margin: 0; font: 400 clamp(34px, 4.4vw, 60px)/.95 'Instrument Serif', serif; letter-spacing: -.01em; }
+    .cap h1 em { color: #f28ab0; }
+    .cap p { margin: 10px 0 0; font-size: 12.5px; color: rgba(241,236,230,.55); letter-spacing: .02em; }
+    .tip { position: fixed; right: clamp(18px, 4vw, 48px); bottom: clamp(22px, 5vh, 44px); z-index: 2; margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(241,236,230,.45); text-align: right; pointer-events: none; }
+    .logo { position: fixed; top: 18px; left: clamp(18px, 4vw, 48px); z-index: 2; }
+    .logo img { height: 40px; display: block; }
+    .back-link { position: fixed; left: 12px; top: 70px; z-index: 60; font: 12px system-ui, sans-serif; color: #0b0c0a; padding: 6px 12px; border-radius: 999px; background: rgba(244,241,234,.85); text-decoration: none; }
+    .embed .back-link { display: none !important; }
+    @media (max-width: 700px) { .tip { display: none; } .cap h1 { font-size: 34px; } }
+  </style>
+</head>
+<body>
+  <canvas id="cv" aria-label="A painted bouquet of pink lilies with fine white hairs on every edge. Move to send a breeze through them, tap to make a lily bloom."></canvas>
+  <a class="logo" href="shelf-library.html#library"><img src="assets/logo-nobg-dark.png" alt="Manisha Baroliya"></a>
+  <div class="cap"><h1>soft things,<br><em>sharp eyes</em></h1><p>Manisha · a designer who notices the details</p></div>
+  <p class="tip">move for a breeze · tap to bloom</p>
+  <a class="back-link" href="shelf-library.html#library">&larr; Library</a>
+
+<script>
+(() => {
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let W = 0, H = 0, dpr = 1, K = 1, OX = 0, OY = 0;   // the bouquet is designed in a 1000 x 1000 box
+  const BK = 2;   // sprite resolution multiplier
+
+  // ---------- petal geometry ----------
+  // a petal from the flower's centre (0,0) out along +x; returns outline, centre line and half-width function
+  function petalShape(len, wid, curl, ruffle, side) {
+    const N = 40, L = [], Rr = [], C = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const cx = t * len, cy = curl * len * (Math.sin(t * Math.PI * .5) ** 2) * .32 * side + Math.sin(t * Math.PI) * len * .05 * side;
+      const w = wid * Math.sin(Math.PI * Math.pow(t, .78)) * (1 - .2 * t ** 3) * (t < .12 ? .55 + t * 3.7 : 1);
+      const rf = 1 + ruffle * Math.sin(t * 17 + side) * t;
+      // tangent → normal
+      const t2 = Math.min(1, t + .01), cx2 = t2 * len, cy2 = curl * len * (Math.sin(t2 * Math.PI * .5) ** 2) * .32 * side + Math.sin(t2 * Math.PI) * len * .05 * side;
+      let nx = -(cy2 - cy), ny = cx2 - cx; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+      C.push([cx, cy, nx, ny, w]);
+      L.push([cx + nx * w * rf, cy + ny * w * rf, nx, ny]);
+      Rr.push([cx - nx * w * (2 - rf), cy - ny * w * (2 - rf), -nx, -ny]);
+    }
+    return { L, R: Rr, C, len, wid };
+  }
+  function outlinePath(p) {
+    const path = new Path2D(); path.moveTo(p.L[0][0], p.L[0][1]);
+    for (const q of p.L) path.lineTo(q[0], q[1]);
+    for (let i = p.R.length - 1; i >= 0; i--) path.lineTo(p.R[i][0], p.R[i][1]);
+    path.closePath(); return path;
+  }
+
+  // paint one petal into context b (already transformed); collects edge hair roots into `hairs` in flower space
+  function paintPetal(b, p, pal, hairs, rot, tx, ty, sy, back) {
+    const path = outlinePath(p);
+    b.save(); b.translate(tx, ty); b.scale(1, sy); b.rotate(rot);
+    // base colour, deep at the throat, bright in the middle, pale at the tip
+    let g = b.createLinearGradient(0, 0, p.len, 0);
+    g.addColorStop(0, pal.throat); g.addColorStop(.25, pal.deep); g.addColorStop(.7, pal.mid); g.addColorStop(1, pal.tip);
+    b.fillStyle = g; b.fill(path);
+    b.save(); b.clip(path);
+    // painterly strokes running along the petal
+    for (let i = 0; i < 260; i++) {
+      const t0 = R() * .9, side = R() < .5 ? 1 : -1, off = (R() ** 1.4) * side;
+      b.strokeStyle = R() < .5 ? pal.stroke1 : pal.stroke2; b.globalAlpha = .12 + R() * .22; b.lineWidth = .6 + R() * 1.6;
+      b.beginPath();
+      for (let k = 0; k < 8; k++) { const t = Math.min(1, t0 + k * .03), c = p.C[Math.round(t * 40)]; const x = c[0] + c[2] * c[4] * off * .92, y = c[1] + c[3] * c[4] * off * .92; k ? b.lineTo(x, y) : b.moveTo(x, y); }
+      b.stroke();
+    }
+    b.globalAlpha = 1;
+    // pale rim, glowing in from the edge
+    b.lineWidth = p.wid * .5; b.strokeStyle = pal.rim; b.globalAlpha = .55; b.filter = `blur(${p.wid * .12}px)`; b.stroke(path); b.filter = 'none'; b.globalAlpha = 1;
+    // yellow-green nectar stripe from the throat
+    b.beginPath(); b.moveTo(0, 0);
+    for (let i = 0; i <= 24; i++) { const c = p.C[i]; b.lineTo(c[0] + c[2] * c[4] * .18, c[1] + c[3] * c[4] * .18); }
+    for (let i = 24; i >= 0; i--) { const c = p.C[i]; b.lineTo(c[0] - c[2] * c[4] * .18, c[1] - c[3] * c[4] * .18); }
+    g = b.createLinearGradient(0, 0, p.len * .6, 0); g.addColorStop(0, 'rgba(190,220,80,.95)'); g.addColorStop(.6, 'rgba(240,210,70,.65)'); g.addColorStop(1, 'rgba(240,210,70,0)');
+    b.fillStyle = g; b.fill();
+    // freckles
+    for (let i = 0; i < 70; i++) {
+      const t = .08 + R() * .62, c = p.C[Math.round(t * 40)], off = (R() - .5) * 1.5;
+      b.fillStyle = `rgba(${90 + R() * 40},10,${30 + R() * 20},${.5 + R() * .4})`;
+      b.beginPath(); b.ellipse(c[0] + c[2] * c[4] * off * .8, c[1] + c[3] * c[4] * off * .8, 1 + R() * 2.4, .8 + R() * 1.4, R() * 3, 0, TAU); b.fill();
+    }
+    // a soft shadow along the midrib gives the fold
+    b.strokeStyle = 'rgba(60,0,20,.35)'; b.lineWidth = 2.2; b.beginPath();
+    for (let i = 4; i <= 36; i++) { const c = p.C[i]; i === 4 ? b.moveTo(c[0], c[1]) : b.lineTo(c[0], c[1]); } b.stroke();
+    if (back) { b.fillStyle = 'rgba(0,0,0,.28)'; b.fill(path); }
+    b.restore();
+    b.lineWidth = 1; b.strokeStyle = 'rgba(255,225,235,.55)'; b.stroke(path);
+    b.restore();
+    // hair roots along both edges (in flower space)
+    const cs = Math.cos(rot), sn = Math.sin(rot);
+    for (const edge of [p.L, p.R]) for (let i = 2; i < edge.length; i++) {
+      const [x, y, nx, ny] = edge[i];
+      for (let k = 0; k < 5; k++) {
+        const jx = x + (R() - .5) * 3, jy = y + (R() - .5) * 3;
+        const wx = jx * cs - jy * sn, wy = (jx * sn + jy * cs) * sy;
+        const vx = nx * cs - ny * sn, vy = (nx * sn + ny * cs) * sy, vl = Math.hypot(vx, vy) || 1;
+        hairs.push([tx + wx, ty + wy, vx / vl, vy / vl, 4 + R() * 12 + (i > 34 ? 5 : 0), R()]);
+      }
+    }
+  }
+
+  const PINK = { throat: '#6a0a26', deep: '#c40f4c', mid: '#e8215e', tip: '#f2508a', stroke1: '#ff7fa8', stroke2: '#8e0c34', rim: '#ffd3e2' };
+  const BELL = { throat: '#6f8a1c', deep: '#e0b430', mid: '#f3cf4a', tip: '#ee7d9a', stroke1: '#fff1a0', stroke2: '#b0702a', rim: '#ffb6c8' };
+
+  // ---------- a whole flower painted into its own sprite ----------
+  function makeFlower(size, tilt, pal, spin, bell) {
+    const S = size * 2.4, c = document.createElement('canvas'); c.width = c.height = Math.ceil(S * BK);
+    const b = c.getContext('2d'); b.scale(BK, BK);
+    const hairs = [], cx = S / 2, cy = S / 2, sy = tilt;
+    const petals = [];
+    for (let i = 0; i < 6; i++) {
+      const outer = i % 2 === 0;
+      let ang = spin + i * TAU / 6 + (R() - .5) * .22;
+      let len = size * (outer ? 1 : .9) * (.92 + R() * .14), wid = size * (outer ? .31 : .37);
+      if (bell) { ang = Math.PI / 2 + (i - 2.5) * .2; len = size * (.95 + R() * .1); wid = size * .26; }
+      petals.push({ ang, p: petalShape(len, wid, bell ? -.25 : .5 + R() * .25, .07, R() < .5 ? 1 : -1), back: Math.sin(ang) < -.25 && !bell });
+    }
+    petals.sort((a, b2) => (a.back === b2.back ? Math.sin(a.ang) - Math.sin(b2.ang) : a.back ? -1 : 1));
+    for (const q of petals) paintPetal(b, q.p, pal, hairs, q.ang, cx, cy, sy, q.back);
+    // stamens and pistil
+    if (!bell) {
+      for (let i = 0; i < 7; i++) {
+        const a = spin + .4 + i * TAU / 7 + (R() - .5) * .3, l = size * (i === 0 ? .86 : .6 + R() * .2);
+        const ex = cx + Math.cos(a) * l, ey = cy + Math.sin(a) * l * sy - size * .12;
+        b.strokeStyle = '#b8d84a'; b.lineWidth = size * .022; b.lineCap = 'round';
+        b.beginPath(); b.moveTo(cx, cy); b.quadraticCurveTo(cx + Math.cos(a) * l * .5, cy + Math.sin(a) * l * .5 * sy - size * .2, ex, ey); b.stroke();
+        // dotted texture on the filament
+        b.fillStyle = 'rgba(240,255,170,.7)'; for (let k = 0; k < 8; k++) { const t = k / 8; b.beginPath(); b.arc(lerp(cx, ex, t) + (R() - .5) * 2, lerp(cy, ey, t) - Math.sin(t * Math.PI) * size * .1, size * .008, 0, TAU); b.fill(); }
+        if (i === 0) { b.fillStyle = '#6aa03a'; b.beginPath(); b.arc(ex, ey, size * .035, 0, TAU); b.fill(); continue; }
+        b.save(); b.translate(ex, ey); b.rotate(a + Math.PI / 2);
+        const g = b.createLinearGradient(-size * .06, 0, size * .06, 0); g.addColorStop(0, '#b4501a'); g.addColorStop(.5, '#e4782a'); g.addColorStop(1, '#a8461a');
+        b.fillStyle = g; b.beginPath(); b.ellipse(0, 0, size * .07, size * .022, 0, 0, TAU); b.fill();
+        b.fillStyle = 'rgba(255,190,120,.6)'; for (let k = 0; k < 10; k++) { b.beginPath(); b.arc((R() - .5) * size * .12, (R() - .5) * size * .03, size * .006, 0, TAU); b.fill(); }
+        b.restore();
+      }
+    }
+    // keep only hairs that sit on the outside silhouette, so back petals don't draw lines across front ones
+    const img = b.getImageData(0, 0, c.width, c.height).data, cw = c.width;
+    const alphaAt = (x, y) => { const px = Math.round(x * BK), py = Math.round(y * BK); if (px < 0 || py < 0 || px >= cw || py >= c.height) return 0; return img[(py * cw + px) * 4 + 3]; };
+    const kept = hairs.filter(([x, y, nx, ny]) => alphaAt(x + nx * 4, y + ny * 4) < 30 && alphaAt(x - nx * 2.5, y - ny * 2.5) > 120);
+    return { c, S, hairs: kept };
+  }
+  function makeBud(len, wid) {
+    const S = len * 1.4, c = document.createElement('canvas'); c.width = Math.ceil(wid * 3 * BK); c.height = Math.ceil(S * BK);
+    const b = c.getContext('2d'); b.scale(BK, BK);
+    const cx = wid * 1.5, hairs = [];
+    const p = new Path2D(); p.moveTo(cx, S); p.bezierCurveTo(cx - wid * .9, S - len * .3, cx - wid, S - len * .75, cx, S - len); p.bezierCurveTo(cx + wid, S - len * .75, cx + wid * .9, S - len * .3, cx, S);
+    const g = b.createLinearGradient(cx - wid, 0, cx + wid, 0); g.addColorStop(0, '#3e6a1c'); g.addColorStop(.45, '#a6c84a'); g.addColorStop(1, '#4c7a22');
+    b.fillStyle = g; b.fill(p);
+    b.save(); b.clip(p); for (let i = 0; i < 120; i++) { b.strokeStyle = R() < .5 ? 'rgba(220,240,140,.3)' : 'rgba(30,60,10,.3)'; b.lineWidth = .8; const x = cx + (R() - .5) * wid * 1.8; b.beginPath(); b.moveTo(x, S); b.quadraticCurveTo(x, S - len * .5, cx + (x - cx) * .1, S - len); b.stroke(); } b.restore();
+    for (let i = 0; i < 60; i++) { const t = i / 60, y = S - len * t, w = wid * Math.sin(Math.PI * Math.min(1, t * 1.15)) * .95; for (const sd of [-1, 1]) hairs.push([cx + sd * w, y, sd, -.2, 3 + R() * 6, R()]); }
+    return { c, S: c.width / BK, h: S, hairs, cx };
+  }
+
+  // ---------- the bouquet ----------
+  const FLOWERS = [], STEMS = [], LEAVES = [];
+  function build() {
+    seed = 11; FLOWERS.length = 0; STEMS.length = 0; LEAVES.length = 0;
+    const add = (x, y, size, tilt, pal, spin, bell, base) => { const f = makeFlower(size, tilt, pal, spin, bell); FLOWERS.push({ ...f, x, y, base, ph: R() * TAU, open: 1, bell }); };
+    // stems first (drawn behind), from a single point at the bottom
+    const root = [520, 1010];
+    STEMS.push([root, [500, 680], [470, 420], [440, 330]]);
+    STEMS.push([root, [520, 640], [620, 500], [640, 450]]);
+    STEMS.push([root, [500, 860], [420, 740], [390, 700]]);
+    STEMS.push([root, [540, 820], [600, 760], [630, 700]]);
+    STEMS.push([root, [520, 520], [545, 250], [550, 160]]);
+    LEAVES.push([505, 560, -2.4, 160], [520, 620, -.6, 130], [510, 800, -2.7, 120]);
+    add(330, 300, 250, .8, PINK, -.35, false, [440, 330]);
+    add(690, 440, 265, .74, PINK, .25, false, [640, 450]);
+    add(320, 700, 245, .72, PINK, .6, false, [390, 700]);
+    add(660, 770, 165, 1, BELL, 0, true, [630, 700]);
+    const bud = makeBud(170, 38); FLOWERS.push({ ...bud, x: 550, y: 170, base: [550, 160], ph: R() * TAU, bud: true });
+  }
+
+  // ---------- breeze, streaks ----------
+  const mouse = { x: -1e4, y: -1e4, vx: 0, vy: 0, t: 0 };
+  let streaks = [];
+  function makeStreaks() {
+    streaks = [];
+    // in the reference, faint horizontal silk sits in the gaps of the bouquet
+    for (let i = 0; i < 520; i++) {
+      const y = 150 + R() * 720, cx = 280 + R() * 460 + Math.sin(y / 90) * 60;
+      streaks.push({ x: cx, y, l: 40 + R() ** 2 * 260, a: .04 + R() * .2, sp: 4 + R() * 14, ph: R() * TAU });
+    }
+  }
+
+  function size() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    K = Math.min(W / 1000 * (W < 700 ? 1.2 : .9), H / 1000 * .96); OX = W / 2 - 500 * K; OY = H / 2 - 520 * K + (W < 700 ? -30 : 0);
+  }
+
+  const blooms = [];   // tap to bloom: a small lily opens where you tap
+  function bloomAt(px, py) {
+    const x = (px - OX) / K, y = (py - OY) / K;
+    const f = makeFlower(70 + R() * 50, .7 + R() * .25, PINK, R() * TAU, false);
+    blooms.push({ ...f, x, y, t: 0 });
+    if (blooms.length > 8) blooms.shift();
+  }
+
+  function sway(f, T) {
+    // wind from the cursor: flowers lean away from where the breeze comes from
+    const dx = f.x * K + OX - mouse.x, dy = f.y * K + OY - mouse.y, d = Math.hypot(dx, dy);
+    const push = Math.exp(-d / (260 * K + 60)) * clamp(Math.hypot(mouse.vx, mouse.vy) / 900, 0, 1.4);
+    f.lean = lerp(f.lean || 0, push * Math.sign(dx || 1) * .18, .06);
+    return (reduce ? 0 : Math.sin(T * .9 + f.ph) * .03) + f.lean;
+  }
+
+  function drawHairs(list, ox, oy, rot, sc, T, wind) {
+    // fine white hairs that bristle and shimmer
+    const c = Math.cos(rot), s = Math.sin(rot);
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? 'rgba(255,255,255,.75)' : 'rgba(255,240,245,.28)';
+      ctx.lineWidth = pass ? .55 : 1.1;
+      ctx.beginPath();
+      for (let i = pass; i < list.length; i += 2) {
+        const [x, y, nx, ny, l, r] = list[i];
+        const wx = ox + (x * c - y * s) * sc, wy = oy + (x * s + y * c) * sc;
+        const flick = reduce ? 0 : Math.sin(T * (2 + r * 3) + r * 40) * .35;
+        let vx = nx * c - ny * s + flick * -(nx * s + ny * c) * .5 + wind[0], vy = nx * s + ny * c + wind[1];
+        const len = l * sc * (.8 + .2 * Math.sin(T * 1.3 + r * 9));
+        ctx.moveTo(wx, wy); ctx.lineTo(wx + vx * len, wy + vy * len);
+      }
+      ctx.stroke();
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const T = now / 1000;
+    mouse.vx *= .9; mouse.vy *= .9;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    const windX = clamp(mouse.vx / 2500, -.6, .6), windY = clamp(mouse.vy / 2500, -.6, .6);
+
+    // silk streaks behind the bouquet
+    ctx.lineWidth = .7;
+    for (const s of streaks) {
+      const drift = reduce ? 0 : Math.sin(T * .3 + s.ph) * 18 + T * s.sp % 60 - 30;
+      const near = Math.exp(-Math.hypot(s.x * K + OX - mouse.x, s.y * K + OY - mouse.y) / 200);
+      const x = (s.x + drift) * K + OX + windX * 120 * near, y = s.y * K + OY + Math.sin(T + s.ph) * 1.5;
+      const a = s.a * (.7 + .3 * Math.sin(T * 1.7 + s.ph));
+      const g = ctx.createLinearGradient(x - s.l * K / 2, 0, x + s.l * K / 2, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.beginPath(); ctx.moveTo(x - s.l * K / 2, y); ctx.lineTo(x + s.l * K / 2, y); ctx.stroke();
+    }
+
+    // stems and leaves
+    const sways = FLOWERS.map((f) => sway(f, T));
+    ctx.lineCap = 'round';
+    STEMS.forEach((st, i) => {
+      const f = FLOWERS[i], a = sways[i] || 0;
+      const P = st.map(([x, y], k) => { const t = k / (st.length - 1), rx = x - st[0][0], ry = y - st[0][1], aa = a * t; return [st[0][0] + rx * Math.cos(aa) - ry * Math.sin(aa), st[0][1] + rx * Math.sin(aa) + ry * Math.cos(aa)]; });
+      if (f) f.anchor = P[P.length - 1];
+      const g = ctx.createLinearGradient(0, OY + 100 * K, 0, OY + 1000 * K); g.addColorStop(0, '#5f9a2c'); g.addColorStop(1, '#2f5a16');
+      ctx.strokeStyle = g; ctx.lineWidth = 9 * K;
+      ctx.beginPath(); ctx.moveTo(P[0][0] * K + OX, P[0][1] * K + OY); ctx.bezierCurveTo(P[1][0] * K + OX, P[1][1] * K + OY, P[2][0] * K + OX, P[2][1] * K + OY, P[3][0] * K + OX, P[3][1] * K + OY); ctx.stroke();
+      ctx.strokeStyle = 'rgba(200,240,140,.35)'; ctx.lineWidth = 2 * K; ctx.stroke();
+    });
+    for (const [x, y, ang, l] of LEAVES) {
+      ctx.save(); ctx.translate(x * K + OX, y * K + OY); ctx.rotate(ang + Math.sin(T * .8 + x) * .04 + windX * .2); ctx.scale(K, K);
+      const g = ctx.createLinearGradient(0, -12, 0, 12); g.addColorStop(0, '#79b83a'); g.addColorStop(1, '#2d5c14');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(l * .5, -24, l, 0); ctx.quadraticCurveTo(l * .5, 18, 0, 0); ctx.fill();
+      ctx.strokeStyle = 'rgba(220,255,170,.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(l * .5, -3, l, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    // flowers, each swaying about its stem tip
+    FLOWERS.forEach((f, i) => {
+      const a = sways[i] || 0, an = f.anchor || f.base;
+      const sc = K / BK, rot = a * .8;
+      const fx = an[0] * K + OX + (f.x - f.base[0]) * K, fy = an[1] * K + OY + (f.y - f.base[1]) * K;
+      ctx.save(); ctx.translate(fx, fy); ctx.rotate(rot);
+      if (f.bud) { ctx.drawImage(f.c, -f.cx * K, -f.h * K + 20 * K, f.c.width * sc, f.c.height * sc); ctx.restore(); drawHairs(f.hairs, fx - f.cx * K * Math.cos(rot), fy - (f.h - 20) * K, rot, K, T, [windX, windY]); return; }
+      const breathe = 1 + (reduce ? 0 : Math.sin(T * 1.1 + f.ph) * .012);
+      ctx.scale(breathe, breathe);
+      ctx.drawImage(f.c, -f.S / 2 * K, -f.S / 2 * K, f.c.width * sc, f.c.height * sc);
+      ctx.restore();
+      drawHairs(f.hairs, fx + (-f.S / 2 * K) * Math.cos(rot) - (-f.S / 2 * K) * Math.sin(rot), fy + (-f.S / 2 * K) * Math.sin(rot) + (-f.S / 2 * K) * Math.cos(rot), rot, K * breathe, T, [windX, windY]);
+    });
+
+    // tapped blooms open up
+    for (const b of blooms) {
+      b.t = Math.min(1, b.t + dt * .8);
+      const e = 1 - (1 - b.t) ** 3, sc = K * e;
+      const x = b.x * K + OX, y = b.y * K + OY;
+      ctx.save(); ctx.globalAlpha = e; ctx.translate(x, y); ctx.rotate((1 - e) * -.6); ctx.drawImage(b.c, -b.S / 2 * sc, -b.S / 2 * sc, b.c.width * sc / BK, b.c.height * sc / BK); ctx.restore();
+      if (e > .3) { ctx.globalAlpha = (e - .3) / .7; drawHairs(b.hairs, x - b.S / 2 * sc, y - b.S / 2 * sc, 0, sc, T, [windX, windY]); ctx.globalAlpha = 1; }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  addEventListener('pointermove', (e) => {
+    const now = performance.now(), dt = Math.max(8, now - mouse.t) / 1000;
+    if (mouse.t) { mouse.vx = lerp(mouse.vx, (e.clientX - mouse.x) / dt, .4); mouse.vy = lerp(mouse.vy, (e.clientY - mouse.y) / dt, .4); }
+    mouse.x = e.clientX; mouse.y = e.clientY; mouse.t = now;
+  }, { passive: true });
+  addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; bloomAt(e.clientX, e.clientY); });
+  addEventListener('resize', size);
+  build(); makeStreaks(); size(); requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

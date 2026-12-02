@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>/* When a preview opens this file as an inline data: page there is no folder to resolve assets/, posters/ or links from: point them at the published site. (No effect on localhost, file:// or the live site.) */
+  if (!/^(https?|file):$/.test(location.protocol)) document.write('<base href="https://portfolio-gallery-peach.vercel.app/designs/">');</script>
+  <script>if (/[?&]embed\b/.test(location.search)) document.documentElement.classList.add("embed");</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unwrap A Book — Manisha Baroliya</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg: #fbfaf6; --ink: #2a2724; --mute: #77726b; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
+    body { font-family: 'Inter', system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .logo { position: fixed; top: 16px; left: clamp(16px, 3vw, 32px); z-index: 30; }
+    .logo img { height: 40px; display: block; }
+
+    #stage { position: fixed; inset: 0; }
+    .book { position: absolute; border-radius: 3px 6px 6px 3px; overflow: hidden; box-shadow: 0 22px 40px -18px rgba(40,30,20,.45), 0 2px 6px rgba(40,30,20,.15); }
+    .book::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.12) 3%, transparent 6%, transparent 94%, rgba(0,0,0,.08)); pointer-events: none; }
+    .cover { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 9% 10%; }
+    canvas { position: absolute; left: 0; top: 0; }
+    #paper { cursor: grab; }
+    #paper.tearing { cursor: grabbing; }
+    #fx { pointer-events: none; z-index: 5; }
+
+    .stack { position: absolute; z-index: 2; }
+    .box { position: absolute; border-radius: 3px; box-shadow: 0 10px 16px -8px rgba(40,30,20,.45); transition: transform .5s cubic-bezier(.3,1.4,.5,1), opacity .4s; }
+    .box canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3px; }
+    .box .side { position: absolute; left: 0; right: 0; bottom: -14px; height: 14px; border-radius: 0 0 3px 3px; filter: brightness(.72); overflow: hidden; }
+    .shelf { position: absolute; z-index: 2; display: flex; align-items: flex-end; gap: 3px; }
+    .spine { width: 16px; border-radius: 2px; box-shadow: inset -3px 0 4px rgba(0,0,0,.18); display: flex; align-items: center; justify-content: center; animation: drop .6s cubic-bezier(.3,1.5,.5,1) both; }
+    .spine span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 7px 'Inter'; letter-spacing: .04em; white-space: nowrap; overflow: hidden; max-height: 92%; }
+    @keyframes drop { from { transform: translateY(-80px) rotate(-8deg); opacity: 0 } }
+
+    .tag { position: absolute; z-index: 8; padding: 6px 10px 6px 18px; background: #f6efdd; border-radius: 4px; font: 700 15px/1 'Gaegu', cursive; color: #3b332a; box-shadow: 0 4px 8px rgba(0,0,0,.18); transform: rotate(-9deg); clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); pointer-events: none; }
+    .tag small { display: block; font-size: 12px; font-weight: 400; color: #6d6253; margin-top: 2px; }
+    .tag::before { content: ''; position: absolute; left: 7px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: #d8cdb5; box-shadow: inset 0 1px 1px rgba(0,0,0,.3); }
+
+    .foot { position: fixed; left: 0; right: 0; z-index: 20; text-align: center; }
+    .say { margin: 0 0 6px; font: 400 20px 'Gaegu', cursive; color: var(--mute); min-height: 26px; transition: opacity .3s; }
+    .links { display: flex; justify-content: center; gap: 22px; }
+    .links button { font: 400 18px 'Gaegu', cursive; color: var(--ink); background: none; border: 0; padding: 2px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; cursor: pointer; }
+    .links button:hover { color: #c0283c; }
+    .reveal { position: fixed; left: 0; right: 0; z-index: 21; text-align: center; opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .5s; pointer-events: none; }
+    .reveal.on { opacity: 1; transform: none; pointer-events: auto; }
+    .reveal h2 { margin: 0; font: 400 22px 'DM Serif Display', serif; letter-spacing: -.01em; }
+    .reveal p { margin: 4px auto 12px; max-width: 420px; font: 400 17px/1.2 'Gaegu', cursive; color: var(--mute); }
+    .reveal button { font: 500 12.5px 'Inter'; padding: 8px 16px; border-radius: 999px; border: 1px solid #2a2724; background: #fff; color: #2a2724; cursor: pointer; }
+    .reveal button:hover { background: #2a2724; color: #fff; }
+
+    .back-link { position: fixed; left: 12px; bottom: 12px; z-index: 60; font: 12px system-ui, sans-serif; color: #fff; padding: 6px 12px; border-radius: 999px; background: rgba(42,39,36,.85); text-decoration: none; }
+    .embed .back-link { display: none !important; }
+    @media (max-width: 700px) { .links { gap: 14px; } .links button { font-size: 16px; } .say { font-size: 17px; } }
+  </style>
+</head>
+<body>
+  <a class="logo" href="shelf-library.html#library"><img src="assets/logo-nobg-light.png" alt="Manisha Baroliya"></a>
+  <div id="stage">
+    <div class="shelf" id="shelf" aria-label="Books you've opened"></div>
+    <div class="stack" id="stack" aria-hidden="true"></div>
+    <div class="book" id="book"><div class="cover" id="cover"></div></div>
+    <canvas id="paper" aria-label="Wrapping paper. Pull the ribbon to untie it, then drag across the paper to tear it off."></canvas>
+    <canvas id="fx"></canvas>
+    <div class="tag" id="tag">for you<small>from manisha</small></div>
+  </div>
+  <div class="reveal" id="reveal"><h2 id="rTitle"></h2><p id="rWhy"></p><button type="button" id="another">Open another &rarr;</button></div>
+  <div class="foot" id="foot">
+    <p class="say" id="say">pull the ribbon to untie it</p>
+    <div class="links"><button type="button" id="auto">tear it for me</button><button type="button" id="all">open it all</button><button type="button" id="back">put it back</button></div>
+  </div>
+  <a class="back-link" href="shelf-library.html#library">&larr; Library</a>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const paper = $('paper'), px = paper.getContext('2d'), fx = $('fx'), fctx = fx.getContext('2d');
+  const bookEl = $('book'), coverEl = $('cover'), tagEl = $('tag'), sayEl = $('say'), reveal = $('reveal');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const TAU = Math.PI * 2, rnd = Math.random, lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  // ---------- the books (Manisha's design & psychology shelf) ----------
+  const BOOKS = [
+    { t: 'The Design of Everyday Things', a: 'Don Norman', why: 'The reason I check every door handle. Affordances, forever.', bg: '#f3d23c', ink: '#b3261e', art: 'pot' },
+    { t: 'Thinking, Fast and Slow', a: 'Daniel Kahneman', why: 'System 1 vs system 2 — my psychology degree in one book.', bg: '#f4f1ea', ink: '#1d2a44', art: 'pencil' },
+    { t: "Don't Make Me Think", a: 'Steve Krug', why: 'If people have to think, I have more work to do.', bg: '#1f5fa8', ink: '#ffffff', art: 'sign' },
+    { t: 'Hooked', a: 'Nir Eyal', why: 'Trigger, action, reward, investment — used kindly.', bg: '#e9573f', ink: '#fff7ea', art: 'hook' },
+  ];
+  // ---------- wrapping papers ----------
+  const WRAPS = ['cherry', 'bows', 'stripes', 'gingham'];
+  const RIBBON = { cherry: '#24346e', bows: '#e8c25a', stripes: '#c0283c', gingham: '#b8322e' };
+
+  function drawWrap(c, kind, w, h, s = 1) {
+    const g = c.getContext('2d');
+    g.save(); g.scale(s, s);
+    let seed = 3; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    if (kind === 'cherry') {
+      g.fillStyle = '#f6efdc'; g.fillRect(0, 0, w, h);
+      for (let y = -40; y < h + 60; y += 92) for (let x = -40 + ((y / 92) % 2) * 50; x < w + 60; x += 100) {
+        const ox = x + (R() - .5) * 20, oy = y + (R() - .5) * 20;
+        g.strokeStyle = '#3f8a3a'; g.lineWidth = 3.2; g.lineCap = 'round';
+        g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(ox + 20, oy - 34, ox + 44, oy - 40); g.moveTo(ox + 30, oy + 6); g.quadraticCurveTo(ox + 34, oy - 24, ox + 44, oy - 40); g.stroke();
+        g.fillStyle = '#4f9a3c'; g.beginPath(); g.ellipse(ox + 52, oy - 42, 12, 5, -.4, 0, TAU); g.fill();
+        for (const [cx, cy] of [[ox - 4, oy + 12], [ox + 28, oy + 20]]) {
+          const gr = g.createRadialGradient(cx - 5, cy - 6, 2, cx, cy, 17); gr.addColorStop(0, '#ff5a52'); gr.addColorStop(.7, '#d9161c'); gr.addColorStop(1, '#a50d14');
+          g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 16, 0, TAU); g.fill();
+          g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(cx - 6, cy - 7, 4, 2.4, -.6, 0, TAU); g.fill();
+        }
+      }
+      g.fillStyle = '#e8344a'; heart(g, w * .78, h * .17, 12);
+    } else if (kind === 'bows') {
+      g.fillStyle = '#c8202c'; g.fillRect(0, 0, w, h);
+      for (let y = 10; y < h + 60; y += 70) for (let x = 10 + ((y / 70 | 0) % 2) * 40; x < w + 60; x += 80) bow(g, x, y, 15, 'rgba(255,240,240,.92)', '#e7a9ae');
+      star(g, w * .8, h * .14, 10, '#f2c94c');
+    } else if (kind === 'stripes') {
+      g.fillStyle = '#f7d44c'; g.fillRect(0, 0, w, h);
+      for (let x = -10; x < w + 20; x += 26) { g.fillStyle = 'rgba(255,250,225,.85)'; g.fillRect(x, 0, 9, h); g.fillStyle = 'rgba(220,170,30,.45)'; g.fillRect(x + 12, 0, 2, h); }
+      for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(255,255,255,.9)'; dot(g, R() * w, R() * h, 2 + R() * 2); }
+    } else {
+      g.fillStyle = '#e9f2cf'; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(122,170,64,.45)'; for (let x = 0; x < w; x += 18) g.fillRect(x, 0, 9, h); for (let y = 0; y < h; y += 18) g.fillRect(0, y, w, 9);
+      for (let i = 0; i < 16; i++) star(g, R() * w, R() * h, 4 + R() * 3, '#e2b33a');
+    }
+    // the paper itself: folds, crinkles and a little gloss
+    for (let i = 0; i < 26; i++) { const x = R() * w, y = R() * h, a = R() * TAU, l = 40 + R() * 140; g.strokeStyle = `rgba(255,255,255,${.06 + R() * .1})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); g.strokeStyle = `rgba(0,0,0,${.03 + R() * .05})`; g.beginPath(); g.moveTo(x + 1, y + 1); g.lineTo(x + 1 + Math.cos(a) * l, y + 1 + Math.sin(a) * l); g.stroke(); }
+    g.strokeStyle = 'rgba(0,0,0,.07)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, h * .48); g.lineTo(w, h * .5); g.moveTo(w * .5, 0); g.lineTo(w * .49, h); g.stroke();
+    const sh = g.createLinearGradient(0, 0, w, h); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.1)');
+    g.fillStyle = sh; g.fillRect(0, 0, w, h);
+    g.restore();
+  }
+  function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+  function heart(g, x, y, r) { g.beginPath(); g.moveTo(x, y + r * .9); g.bezierCurveTo(x - r * 1.4, y, x - r * .8, y - r, x, y - r * .35); g.bezierCurveTo(x + r * .8, y - r, x + r * 1.4, y, x, y + r * .9); g.fill(); }
+  function star(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.closePath(); g.fill(); }
+  function bow(g, x, y, r, col, line) {
+    g.fillStyle = col; g.strokeStyle = line; g.lineWidth = 1.2;
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + sd * r * 1.6, y - r * 1.1, x + sd * r * 1.8, y + r * .6, x, y); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + sd * r * .9, y + r * 1.4); g.lineTo(x + sd * r * .4, y + r * 1.5); g.closePath(); g.fill(); }
+    g.beginPath(); g.arc(x, y, r * .28, 0, TAU); g.fill();
+  }
+
+  function coverHTML(b) {
+    const art = {
+      pot: `<svg viewBox="0 0 100 90" width="62%"><path d="M30 38 q0 -14 20 -14 q20 0 20 14 v26 q0 14 -20 14 q-20 0 -20 -14z" fill="${b.ink}"/><path d="M70 44 q16 0 14 14 q-2 10 -14 8" fill="none" stroke="${b.ink}" stroke-width="5"/><path d="M30 48 q-18 -10 -26 -22" fill="none" stroke="${b.ink}" stroke-width="5" stroke-linecap="round"/><rect x="44" y="16" width="12" height="8" rx="3" fill="${b.ink}"/></svg>`,
+      pencil: `<svg viewBox="0 0 100 90" width="62%"><rect x="14" y="40" width="62" height="12" rx="2" fill="#e9b949" transform="rotate(-18 50 46)"/><path d="M76 33 l14 4 -12 8z" fill="${b.ink}" transform="rotate(-0 0 0)"/><circle cx="30" cy="70" r="5" fill="#c0283c"/><circle cx="48" cy="72" r="3" fill="${b.ink}"/></svg>`,
+      sign: `<svg viewBox="0 0 100 90" width="58%"><rect x="47" y="30" width="6" height="58" fill="${b.ink}" opacity=".9"/><path d="M18 14 h56 l12 10 -12 10 h-56z" fill="${b.ink}"/><path d="M82 40 h-56 l-12 10 12 10 h56z" fill="#f2c94c"/></svg>`,
+      hook: `<svg viewBox="0 0 100 90" width="50%"><path d="M50 6 v52 q0 22 -20 22 q-16 0 -18 -16" fill="none" stroke="${b.ink}" stroke-width="8" stroke-linecap="round"/><path d="M6 62 l6 -10 6 12z" fill="${b.ink}"/><circle cx="50" cy="8" r="6" fill="none" stroke="${b.ink}" stroke-width="4"/></svg>`,
+    }[b.art];
+    return `<div style="font:400 clamp(20px,3.2vh,30px)/1 'DM Serif Display',serif;color:${b.ink};letter-spacing:-.01em">${b.t.replace(/(.{1,14})(\s|$)/g, '$1<br>')}</div>
+      <div style="flex:1;display:flex;align-items:center;justify-content:center">${art}</div>
+      <div style="font:600 11px 'Inter';letter-spacing:.18em;text-transform:uppercase;color:${b.ink}">${b.a}</div>`;
+  }
+
+  // ---------- layout ----------
+  let W, H, dpr, BW, BH, BX, BY, OV = 8;
+  let bookIdx = 0, wrapKind = 'cherry', state = 'tied', opened = [];
+  function layout() {
+    W = innerWidth; H = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+    const narrow = W < 700;
+    BW = Math.round(Math.min(narrow ? W * .6 : 300, (H - 230) / 1.42)); BH = Math.round(BW * 1.42);
+    BX = Math.round(W / 2 - BW / 2 + (narrow ? 0 : 20)); BY = Math.round(Math.max(76, (H - BH) / 2 - 40));
+    Object.assign(bookEl.style, { left: BX + 'px', top: BY + 'px', width: BW + 'px', height: BH + 'px' });
+    fx.width = W * dpr; fx.height = H * dpr; fx.style.width = W + 'px'; fx.style.height = H + 'px';
+    $('foot').style.top = (BY + BH + 30) + 'px';
+    reveal.style.top = (BY + BH + 18) + 'px';
+    tagEl.style.left = (BX - 34) + 'px'; tagEl.style.top = (BY + BH - 46) + 'px';
+    const st = $('stack'), sh = $('shelf');
+    if (narrow) { st.style.display = sh.style.display = 'none'; }
+    else {
+      st.style.display = sh.style.display = '';
+      st.style.left = (BX - 250) + 'px'; st.style.top = (BY + BH * .5) + 'px';
+      sh.style.left = (BX - 236) + 'px'; sh.style.top = (BY + BH * .5 - 230) + 'px'; sh.style.height = '86px';
+    }
+  }
+
+  // ---------- the paper canvas (sits over the book with a little overhang) ----------
+  function wrapBook() {
+    const w = BW + OV * 2, h = BH + OV * 2;
+    paper.width = w * dpr; paper.height = h * dpr; paper.style.width = w + 'px'; paper.style.height = h + 'px';
+    paper.style.left = (BX - OV) + 'px'; paper.style.top = (BY - OV) + 'px'; paper.style.zIndex = 4;
+    px.setTransform(1, 0, 0, 1, 0, 0); px.globalCompositeOperation = 'source-over';
+    drawWrap(paper, wrapKind, w, h, dpr);
+    // ribbon state
+    ribbon.on = true; ribbon.off = 0; ribbon.pull = null; ribbon.bx = BX + BW * .5; ribbon.by = BY + BH * .42;
+    loose = null; state = 'tied'; say('pull the ribbon to untie it');
+    reveal.classList.remove('on'); $('foot').style.opacity = 1;
+    coverEl.style.background = BOOKS[bookIdx].bg; bookEl.style.background = BOOKS[bookIdx].bg; coverEl.innerHTML = coverHTML(BOOKS[bookIdx]);
+    tagEl.style.opacity = 1; remaining = 1;
+    renderStack();
+  }
+  function say(t) { if (sayEl.textContent === t) return; sayEl.style.opacity = 0; setTimeout(() => { sayEl.textContent = t; sayEl.style.opacity = 1; }, 160); }
+
+  // ---------- ribbon: drag the bow away to untie ----------
+  const ribbon = { on: true, off: 0, pull: null, bx: 0, by: 0 };
+  let loose = null;   // the untied ribbon, a verlet rope hanging from the tag
+  function drawRibbon(g) {
+    if (!ribbon.on && ribbon.off >= 1) return;
+    const col = RIBBON[wrapKind], a = 1 - ribbon.off, slide = ribbon.off * BH * .6;
+    g.save(); g.globalAlpha = a;
+    const pullX = ribbon.pull ? ribbon.pull.x - ribbon.bx : 0, pullY = ribbon.pull ? ribbon.pull.y - ribbon.by : 0;
+    const cx = ribbon.bx + pullX * .25, cy = ribbon.by + pullY * .25 + slide;
+    g.lineCap = 'butt';
+    // two bands crossing the book, bending toward the pull
+    const band = (x0, y0, x1, y1) => { g.strokeStyle = col; g.lineWidth = 16; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 3; g.stroke(); g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 16; g.globalCompositeOperation = 'source-atop'; g.globalCompositeOperation = 'source-over'; };
+    band(BX - OV, ribbon.by + slide, BX + BW + OV, ribbon.by + slide);
+    band(ribbon.bx, BY - OV + slide, ribbon.bx, BY + BH + OV + slide);
+    // the bow follows your hand
+    const bx = ribbon.pull ? ribbon.pull.x : ribbon.bx, by = (ribbon.pull ? ribbon.pull.y : ribbon.by) + slide;
+    g.fillStyle = col; g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1.5;
+    for (const sd of [-1, 1]) {
+      g.beginPath(); g.moveTo(bx, by); g.bezierCurveTo(bx + sd * 62, by - 46, bx + sd * 70, by + 26, bx, by); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + sd * 14, by + 40, bx + sd * 30, by + 70); g.lineTo(bx + sd * 14, by + 68); g.quadraticCurveTo(bx + sd * 4, by + 28, bx, by); g.fill(); g.stroke();
+    }
+    g.beginPath(); g.ellipse(bx, by, 12, 10, 0, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.ellipse(bx - 2, by - 3, 4, 2.5, 0, 0, TAU); g.fill();
+    g.restore();
+  }
+  function untie() {
+    ribbon.on = false; state = 'open'; say('now tear the paper off');
+    // the ribbon slips off and hangs from the tag
+    const tx = BX - 10, ty = BY + BH - 30;
+    loose = []; for (let i = 0; i <= 22; i++) loose.push({ x: tx - i * 6, y: ty + i * 8, px: tx - i * 6, py: ty + i * 8 });
+  }
+  function stepLoose(dt) {
+    if (!loose) return;
+    const g = 1600 * dt * dt;
+    loose[0].x = loose[0].px = BX - 10; loose[0].y = loose[0].py = BY + BH - 30;
+    for (let i = 1; i < loose.length; i++) { const q = loose[i], vx = (q.x - q.px) * .97, vy = (q.y - q.py) * .97; q.px = q.x; q.py = q.y; q.x += vx; q.y += vy + g; if (q.y > H - 4) q.y = H - 4; }
+    for (let it = 0; it < 12; it++) for (let i = 0; i < loose.length - 1; i++) { const a = loose[i], b = loose[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 9) / d * .5; if (i) { a.x += dx * f; a.y += dy * f; } b.x -= dx * f; b.y -= dy * f; }
+  }
+
+  // ---------- tearing ----------
+  let remaining = 1, tear = null;
+  const pieces = [];
+  const jag = (n, amp) => Array.from({ length: n }, () => (rnd() - .5) * amp);
+  function rip(x0, y0, x1, y1, wid, burst) {
+    // a jagged strip of paper along the drag, in paper-canvas coordinates
+    const ox = BX - OV, oy = BY - OV;
+    const ax = x0 - ox, ay = y0 - oy, bx2 = x1 - ox, by2 = y1 - oy;
+    const dx = bx2 - ax, dy = by2 - ay, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, nx = -uy, ny = ux;
+    const poly = [], n = 9;
+    const w0 = wid * (.7 + rnd() * .5), w1 = wid * (.7 + rnd() * .6);
+    for (let i = 0; i <= n; i++) { const t = i / n, w = lerp(w0, w1, t) * (.85 + rnd() * .3); poly.push([ax + dx * t + nx * w + (rnd() - .5) * 9, ay + dy * t + ny * w + (rnd() - .5) * 9]); }
+    for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 + k / 6 * Math.PI, r = w1 * (.8 + rnd() * .4); poly.push([bx2 + (Math.cos(a) * ux - Math.sin(a) * nx) * r * .7 + ux * 8, by2 + (Math.cos(a) * uy - Math.sin(a) * ny) * r * .7 + uy * 8]); }
+    for (let i = n; i >= 0; i--) { const t = i / n, w = lerp(w0, w1, t) * (.85 + rnd() * .3); poly.push([ax + dx * t - nx * w + (rnd() - .5) * 9, ay + dy * t - ny * w + (rnd() - .5) * 9]); }
+    for (let k = 0; k <= 6; k++) { const a = Math.PI / 2 + k / 6 * Math.PI, r = w0 * (.8 + rnd() * .4); poly.push([ax + (Math.cos(a) * ux - Math.sin(a) * nx) * r * .7 - ux * 6, ay + (Math.cos(a) * uy - Math.sin(a) * ny) * r * .7 - uy * 6]); }
+    // add small teeth to every edge
+    const toothy = []; for (let i = 0; i < poly.length; i++) { const [p1x, p1y] = poly[i], [p2x, p2y] = poly[(i + 1) % poly.length]; toothy.push([p1x, p1y]); toothy.push([(p1x + p2x) / 2 + (rnd() - .5) * 7, (p1y + p2y) / 2 + (rnd() - .5) * 7]); }
+    cutPiece(toothy, (dx / l) * (burst ? 260 : 120) + (rnd() - .5) * 120, -220 - rnd() * 160);
+  }
+  function polyPath(g, poly, s) { g.beginPath(); poly.forEach(([x, y], i) => i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s)); g.closePath(); }
+  function cutPiece(poly, vx, vy) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const [x, y] of poly) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; x1 = Math.ceil(x1) + 2; y1 = Math.ceil(y1) + 2;
+    const w = x1 - x0, h = y1 - y0; if (w < 4 || h < 4) return;
+    // copy the paper under the polygon into its own canvas
+    const pc = document.createElement('canvas'); pc.width = w * dpr; pc.height = h * dpr;
+    const g = pc.getContext('2d');
+    g.drawImage(paper, -x0 * dpr, -y0 * dpr);
+    g.globalCompositeOperation = 'destination-in'; g.translate(-x0 * dpr, -y0 * dpr); polyPath(g, poly, dpr); g.fill();
+    // white fibrous torn edge on the piece
+    g.globalCompositeOperation = 'source-atop'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 5 * dpr; polyPath(g, poly, dpr); g.stroke();
+    g.strokeStyle = 'rgba(240,236,226,.9)'; g.lineWidth = 9 * dpr; g.globalAlpha = .45; g.stroke(); g.globalAlpha = 1;
+    // is there actually paper here?
+    const probe = g.getImageData(0, 0, pc.width, pc.height).data; let filled = 0; for (let i = 3; i < probe.length; i += 4 * 37) if (probe[i] > 20) filled++;
+    // cut the hole in the wrapping, and give the hole a white torn rim
+    px.setTransform(1, 0, 0, 1, 0, 0);
+    px.globalCompositeOperation = 'destination-out'; polyPath(px, poly, dpr); px.fill();
+    px.globalCompositeOperation = 'source-atop'; px.strokeStyle = 'rgba(255,255,255,.95)'; px.lineWidth = 6 * dpr; polyPath(px, poly, dpr); px.stroke();
+    px.strokeStyle = 'rgba(236,232,222,.6)'; px.lineWidth = 11 * dpr; px.stroke();
+    px.globalCompositeOperation = 'source-over';
+    if (filled < 3) return;
+    const ox = BX - OV, oy = BY - OV;
+    pieces.push({ c: pc, w, h, x: ox + x0 + w / 2, y: oy + y0 + h / 2, vx, vy, a: 0, va: (rnd() - .5) * 8, flip: 0, vf: 3 + rnd() * 6, rest: false, floor: Math.min(H - 20, BY + BH * (.55 + rnd() * .5)), side: rnd() < .5 ? -1 : 1, born: performance.now() });
+    if (pieces.length > 70) pieces.shift();
+  }
+  function measure() {
+    const s = document.createElement('canvas'); s.width = 40; s.height = 56;
+    const g = s.getContext('2d'); g.drawImage(paper, 0, 0, 40, 56);
+    const d = g.getImageData(0, 0, 40, 56).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 60) n++;
+    remaining = n / (40 * 56);
+    if (state === 'open') say(remaining > .7 ? 'now tear the paper off' : 'keep going, tear it all off');
+    if (remaining < .24 && state === 'open') finish();
+  }
+  function finish() {
+    state = 'done';
+    // whatever is left falls away in big flaps
+    const w = BW + OV * 2, h = BH + OV * 2, ox = BX - OV, oy = BY - OV, cols = 3, rows = 4;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x0 = c * w / cols, y0 = r * h / rows, x1 = x0 + w / cols, y1 = y0 + h / rows, poly = [];
+      for (let i = 0; i <= 4; i++) poly.push([lerp(x0, x1, i / 4) + (rnd() - .5) * 14, y0 + (rnd() - .5) * 14]);
+      for (let i = 0; i <= 4; i++) poly.push([x1 + (rnd() - .5) * 14, lerp(y0, y1, i / 4) + (rnd() - .5) * 14]);
+      for (let i = 4; i >= 0; i--) poly.push([lerp(x0, x1, i / 4) + (rnd() - .5) * 14, y1 + (rnd() - .5) * 14]);
+      for (let i = 4; i >= 0; i--) poly.push([x0 + (rnd() - .5) * 14, lerp(y0, y1, i / 4) + (rnd() - .5) * 14]);
+      cutPiece(poly, (c - 1) * 260 + (rnd() - .5) * 160, -260 - rnd() * 200);
+    }
+    px.setTransform(1, 0, 0, 1, 0, 0); px.clearRect(0, 0, paper.width, paper.height);
+    tagEl.style.opacity = 0; loose = null;
+    const b = BOOKS[bookIdx];
+    $('rTitle').textContent = `${b.t} · ${b.a}`; $('rWhy').textContent = b.why;
+    setTimeout(() => { reveal.classList.add('on'); $('foot').style.opacity = 0; }, 500);
+    if (!opened.includes(bookIdx)) { opened.push(bookIdx); addSpine(b); }
+  }
+  function addSpine(b) {
+    const el = document.createElement('div'); el.className = 'spine';
+    el.style.height = (66 + rnd() * 20) + 'px'; el.style.background = b.bg; el.innerHTML = `<span style="color:${b.ink}">${b.t}</span>`;
+    $('shelf').appendChild(el);
+  }
+
+  // the stack of gifts still waiting
+  function renderStack() {
+    const st = $('stack'); st.innerHTML = '';
+    const waiting = BOOKS.map((_, i) => i).filter((i) => i !== bookIdx && !opened.includes(i));
+    waiting.slice(0, 3).forEach((i, k) => {
+      const kind = WRAPS[i % WRAPS.length], w = 150 - k * 14, h = 44 - k * 4;
+      const el = document.createElement('div'); el.className = 'box';
+      Object.assign(el.style, { width: w + 'px', height: h + 'px', left: (k * 6 + (k % 2) * 8) + 'px', top: (-k * (h + 12)) + 'px', transform: `rotate(${(k % 2 ? 2 : -3)}deg)` });
+      const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; drawWrap(c, kind, w, h, 2);
+      const side = document.createElement('div'); side.className = 'side'; const c2 = c.cloneNode(); c2.getContext('2d').drawImage(c, 0, 0); side.appendChild(c2);
+      el.appendChild(c); el.appendChild(side);
+      st.appendChild(el);
+    });
+  }
+
+  // ---------- effects loop: flying paper, ribbon ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(.04, (now - last) / 1000); last = now;
+    stepLoose(dt);
+    if (!ribbon.on && ribbon.off < 1) ribbon.off = Math.min(1, ribbon.off + dt * 3);
+    fctx.setTransform(dpr, 0, 0, dpr, 0, 0); fctx.clearRect(0, 0, W, H);
+    // loose ribbon
+    if (loose) {
+      fctx.strokeStyle = RIBBON[wrapKind]; fctx.lineWidth = 5; fctx.lineCap = 'round'; fctx.lineJoin = 'round';
+      fctx.beginPath(); loose.forEach((q, i) => i ? fctx.lineTo(q.x, q.y) : fctx.moveTo(q.x, q.y)); fctx.stroke();
+      fctx.strokeStyle = 'rgba(255,255,255,.25)'; fctx.lineWidth = 1.5; fctx.stroke();
+    }
+    drawRibbon(fctx);
+    // paper pieces: tumble, fall, settle around the book
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const p = pieces[i];
+      if (!p.rest) {
+        // drift sideways out of the book's footprint so the cover stays clear
+        if (p.x > BX - 30 && p.x < BX + BW + 30) p.vx += (p.x < BX + BW / 2 ? -1 : 1) * 900 * dt;
+        p.vy += 1500 * dt; p.vx *= .99; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; p.flip += p.vf * dt;
+        if (p.y > p.floor && p.vy > 0 && !(p.x > BX - 20 && p.x < BX + BW + 20)) { p.y = p.floor; p.vy *= -.25; p.vx *= .5; p.va *= .5; if (Math.abs(p.vy) < 60) { p.rest = true; p.restAt = now; p.flip = Math.round(p.flip / Math.PI) * Math.PI + .5; } }
+      }
+      const age = (now - p.born) / 1000, fade = p.rest ? clamp(1 - ((now - p.restAt) / 1000 - 14) / 2, 0, 1) : 1;
+      if (!fade || p.y > H + 200) { pieces.splice(i, 1); continue; }
+      const sx = Math.max(.12, Math.abs(Math.cos(p.flip)));
+      fctx.save(); fctx.globalAlpha = fade; fctx.translate(p.x, p.y);
+      // shadow
+      fctx.save(); fctx.translate(6, 10 + (p.rest ? 0 : Math.max(0, p.floor - p.y) * .05)); fctx.rotate(p.a); fctx.scale(sx, 1); fctx.globalAlpha = fade * .18; fctx.filter = 'blur(4px)'; fctx.drawImage(p.c, -p.w / 2, -p.h / 2, p.w, p.h); fctx.filter = 'none'; fctx.restore();
+      fctx.globalAlpha = fade;
+      fctx.rotate(p.a); fctx.scale(sx, 1);
+      fctx.drawImage(p.c, -p.w / 2, -p.h / 2, p.w, p.h);
+      // the back of the paper is white when it flips
+      if (Math.cos(p.flip) < -.2) { fctx.globalCompositeOperation = 'source-atop'; fctx.fillStyle = 'rgba(246,243,236,.7)'; fctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); fctx.globalCompositeOperation = 'source-over'; }
+      fctx.restore();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- input ----------
+  const local = (e) => [e.clientX, e.clientY];
+  const onPaper = (x, y) => x > BX - OV && x < BX + BW + OV && y > BY - OV && y < BY + BH + OV;
+  addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button, a')) return;
+    const [x, y] = local(e);
+    if (state === 'tied' && Math.hypot(x - ribbon.bx, y - ribbon.by) < 70) { ribbon.pull = { x, y }; return; }
+    if (state === 'tied' && onPaper(x, y)) { say('untie the ribbon first'); wobble(); return; }
+    if (state === 'open' && onPaper(x, y)) { tear = { x, y, lx: x, ly: y }; paper.classList.add('tearing'); }
+  });
+  addEventListener('pointermove', (e) => {
+    const [x, y] = local(e);
+    if (ribbon.pull) { ribbon.pull.x = x; ribbon.pull.y = y; if (Math.hypot(x - ribbon.bx, y - ribbon.by) > 120) { ribbon.pull = null; untie(); } return; }
+    if (tear) {
+      const d = Math.hypot(x - tear.lx, y - tear.ly);
+      if (d > 26) { rip(tear.lx, tear.ly, x, y, 26 + rnd() * 22); tear.lx = x; tear.ly = y; if (!(pieces.length % 3)) measure(); }
+    }
+  }, { passive: true });
+  addEventListener('pointerup', () => {
+    if (ribbon.pull) ribbon.pull = null;
+    if (tear) { const { x, y, lx, ly } = tear; if (Math.hypot(lx - x, ly - y) < 4) rip(x - 10, y - 4, x + 12, y + 6, 34, true); tear = null; paper.classList.remove('tearing'); measure(); }
+  });
+  function wobble() { paper.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-1.2deg)' }, { transform: 'rotate(1deg)' }, { transform: 'rotate(0)' }], { duration: 320 }); }
+
+  // tear it for me: the page tears it open itself
+  let auto = null;
+  $('auto').onclick = () => {
+    if (state === 'tied') untie();
+    if (state !== 'open' || auto) return;
+    let n = 0;
+    auto = setInterval(() => {
+      if (state !== 'open' || n++ > 60) { clearInterval(auto); auto = null; return; }
+      const sx = BX + rnd() * BW, sy = BY + rnd() * BH, a = rnd() * TAU, l = 60 + rnd() * 80;
+      for (let k = 0; k < 3; k++) rip(sx + Math.cos(a) * l * k / 3, sy + Math.sin(a) * l * k / 3, sx + Math.cos(a) * l * (k + 1) / 3, sy + Math.sin(a) * l * (k + 1) / 3, 34 + rnd() * 20);
+      measure();
+    }, reduce ? 30 : 110);
+  };
+  $('all').onclick = () => { if (state === 'tied') untie(); if (state === 'open') finish(); };
+  $('back').onclick = () => { clearInterval(auto); auto = null; pieces.length = 0; wrapBook(); };
+  $('another').onclick = () => {
+    const next = BOOKS.map((_, i) => (bookIdx + 1 + i) % BOOKS.length).find((i) => !opened.includes(i));
+    bookIdx = next === undefined ? (bookIdx + 1) % BOOKS.length : next;
+    if (next === undefined) { opened = []; $('shelf').innerHTML = ''; }
+    wrapKind = WRAPS[bookIdx % WRAPS.length];
+    wrapBook();
+  };
+  addEventListener('resize', () => { layout(); if (state !== 'done') wrapBook(); else { paper.style.left = (BX - OV) + 'px'; paper.style.top = (BY - OV) + 'px'; } });
+
+  layout(); wrapBook(); requestAnimationFrame(frame);
+  if (/[?&]test\b/.test(location.search)) window.__gift = { ribbonOff: () => { ribbon.off = 1; }, untie, rip, measure, finish, state: () => ({ state, remaining, pieces: pieces.length, book: bookIdx }), box: () => ({ BX, BY, BW, BH }), auto: () => $('auto').click(), another: () => $('another').click() };
+})();
+</script>
+</body>
+</html>
